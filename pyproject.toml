@@ -1,9 +1,9 @@
 [project]
 name = "DISTRIBUTION-NAME"
-version = "0.1.0"
+version = "0.1.1"
 description = "[[DESCRIPTION]]"
 readme = {file = "README.md", content-type = "text/markdown"}
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 license = "MIT"
 license-files = ["LICENSE.md"]
 authors = [
@@ -12,21 +12,22 @@ authors = [
 
 classifiers = [
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
 ]
 
 dependencies = [
-    "pydantic>=2.14.3",
-    "pydantic-settings>=2.14.1",
-    "structlog>=25.5.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "structlog>=26.1.0",
 ]
 
 [dependency-groups]
-test = ["pytest>=9.0.3", "pytest-cov>=7.1.0"]
-quality = ["prek>=0.3.1", "bandit[toml]>=1.9.4", "ruff>=0.15.10", "mypy>=1.20.1"]
+test = ["pytest>=9.2.0", "pytest-cov>=7.1.0"]
+quality = ["prek>=0.5.12", "ruff>=0.17.6", "mypy>=2.4.1"]
 dev = [
     {include-group = "test"},
     {include-group = "quality"},
-    "python-dotenv>=1.2.2",
 ]
 
 [project.urls]
@@ -47,12 +48,14 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 namespaces = false
 
+[tool.uv]
+required-version = ">=0.13.7"
+
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+strict = true
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
+cache_dir = ".log/pytest_cache"
 addopts = [
     "--cov",
     "--cov-report=xml",
@@ -67,12 +70,8 @@ relative_files = true
 branch = true
 data_file = ".log/coverage/.coverage"
 
-
 [tool.coverage.report]
-skip_covered = false
 fail_under = 80
-show_missing = true
-skip_empty = false
 precision = 2
 
 [tool.coverage.html]
@@ -83,15 +82,9 @@ output = ".log/coverage/coverage.xml"
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+cache-dir = ".log/ruff_cache"
 
-exclude = [
-    ".git",
-    ".venv",
-    "__pycache__",
-    ".pytest_cache",
-    ".log",
-]
+extend-exclude = [".log"]
 
 [tool.ruff.lint]
 select = [
@@ -104,54 +97,29 @@ select = [
     "B",   # flake8-bugbear
     "C4",  # flake8-comprehensions
     "SIM", # flake8-simplify
+    "S",   # flake8-bandit
+    "RUF", # Ruff-specific
+    "PT",  # flake8-pytest-style
 ]
 
 ignore = [
     "E501",  # Line too long, handled by formatter
 ]
 
-fixable = ["ALL"]
-unfixable = []
-
-[tool.ruff.format]
-quote-style = "double"
-indent-style = "space"
-line-ending = "auto"
-
-[tool.ruff.lint.isort]
-known-first-party = ["package_name"]
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "S101",  # assert in tests
+]
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.14"
 mypy_path = "src"
-files = "src/package_name"
-explicit_package_bases = true
-namespace_packages = true
-
-# Strictness Control
+files = ["src/package_name", "tests"]
 strict = true
-check_untyped_defs = true
-disallow_untyped_defs = false        # Change to true for stricter behaviour
-disallow_incomplete_defs = false     # Change to true for stricter behaviour
-disallow_untyped_decorators = false  # Change to true for stricter behaviour
-no_implicit_optional = true
-
-# Warnings & Code Quality
 warn_unused_configs = true
-warn_redundant_casts = true
-warn_unused_ignores = true
-warn_return_any = true
 warn_unreachable = true
-ignore_missing_imports = false
-
-# Output & Cache
 pretty = true
-show_error_codes = true
 cache_dir = ".log/mypy_cache"
 
-[tool.bandit]
-exclude_dirs = ["tests", ".venv"]
-skips = ["B101"]
-
-[tool.bandit.assert_used]
-skips = ["tests/*", "test_*.py"]
+[tool.blueprint]
+template-version = "0.1.1"
