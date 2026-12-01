@@ -1,6 +1,6 @@
 [project]
 name = "DISTRIBUTION-NAME"
-version = "0.1.1"
+version = "0.1.0"
 description = "[[DESCRIPTION]]"
 readme = {file = "README.md", content-type = "text/markdown"}
 requires-python = ">=3.14"
