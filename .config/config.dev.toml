@@ -6,3 +6,10 @@ port = 5678
 
 [api]
 base_url = "https://api.develop.com"
+
+[logging]
+level = "INFO"
+json_output = false
+write_to_disk = false
+max_file_size_mb = 10
+backup_count = 3

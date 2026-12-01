@@ -1,81 +1,90 @@
 name: Bootstrap Template
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Author and security contact email"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
+env:
+  PYTHON_VERSION: "3.14"
+  BOOTSTRAP_BRANCH: bootstrap
+
 jobs:
   bootstrap:
     runs-on: ubuntu-latest
+    if: github.repository != 'Pymetheus/python-project-blueprint'
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
-      - name: Install yq
-        uses: mikefarah/yq@v4.54.1
-
-      - name: Collect repository description
-        id: meta
+      - name: Require the main branch
+        if: github.ref_name != 'main'
         env:
-          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          set -euo pipefail
+          echo "::error title=Wrong branch::Run the bootstrap workflow from 'main' (it was started from '${REF_NAME}')."
+          exit 1
 
-          DESCRIPTION="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.description // ""' | tr '\r\n' ' ')"
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-          if [[ -z "$DESCRIPTION" ]]; then
-            DESCRIPTION="A Python project generated from Python Project Blueprint."
+      - name: Require an unbootstrapped project
+        run: |
+          if [ ! -f .github/scripts/bootstrap.py ]; then
+            echo "::error title=Already bootstrapped::This project has already been bootstrapped. Delete .github/workflows/bootstrap.yml."
+            exit 1
           fi
 
-          printf 'description=%s\n' "$DESCRIPTION" >> "$GITHUB_OUTPUT"
-
-      - name: Load bootstrap configuration
-        id: load_config
+      - name: Create bootstrap branch
         run: |
-          set -euo pipefail
+          if git ls-remote --exit-code --heads origin "${BOOTSTRAP_BRANCH}" > /dev/null; then
+            echo "::error title=Branch exists::The branch '${BOOTSTRAP_BRANCH}' already exists. Delete it (or merge its pull request) before running the bootstrap again."
+            exit 1
+          fi
 
-          EMAIL="$(yq -r '.email' .github/bootstrap-config.yml)"
-          printf 'email=%s\n' "$EMAIL" >> "$GITHUB_OUTPUT"
+          git switch -c "${BOOTSTRAP_BRANCH}"
 
-      - name: Prepare project
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Bootstrap project
         env:
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          BOOTSTRAP_DESCRIPTION: ${{ steps.meta.outputs.description }}
-          BOOTSTRAP_EMAIL: ${{ steps.load_config.outputs.email }}
-        run: |
-          set -euo pipefail
-          python .github/scripts/bootstrap.py prepare
+          BOOTSTRAP_DESCRIPTION: ${{ github.event.repository.description || 'A Python project generated from Python Project Blueprint.' }}
+          BOOTSTRAP_EMAIL: ${{ inputs.email }}
+        run: uv run --no-project python .github/scripts/bootstrap.py
 
-      - name: Finalize project
-        run: |
-          set -euo pipefail
-          python .github/scripts/bootstrap.py finalize
+      - name: Update uv.lock for the generated project
+        run: uv lock
 
-      - name: Commit and push generated project
+      - name: Commit and push bootstrap branch
         run: |
-          set -euo pipefail
-
-          git config user.name "github-actions"
-          git config user.email "github-actions@github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -A
-          git commit -m "chore: bootstrap project from template"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git commit -m "ci: bootstrap project from template"
+          git push origin "HEAD:refs/heads/${BOOTSTRAP_BRANCH}"
 
       - name: Bootstrap summary
         env:
           REPOSITORY: ${{ github.repository }}
+          SERVER_URL: ${{ github.server_url }}
         run: |
-          set -euo pipefail
+          COMPARE_URL="${SERVER_URL}/${REPOSITORY}/compare/main...${BOOTSTRAP_BRANCH}?expand=1"
 
-          echo "## ✅ Bootstrap Complete!" >> "$GITHUB_STEP_SUMMARY"
-          echo "Project **${REPOSITORY##*/}** was bootstrapped successfully." >> "$GITHUB_STEP_SUMMARY"
-          echo "Bootstrap-only files have been removed and the changes pushed."  >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## ✅ Bootstrap complete"
+            echo "Project **${REPOSITORY##*/}** was generated on the \`${BOOTSTRAP_BRANCH}\` branch."
+            echo ""
+            echo "### Next step: open the pull request yourself"
+            echo "1. Open **[compare & open pull request](${COMPARE_URL})**."
+            echo "2. Wait for the PR checks, then merge and delete the \`${BOOTSTRAP_BRANCH}\` branch."
+            echo ""
+            echo "> The workflow does not open the PR itself."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -2,124 +2,97 @@
 
 # Python Project Blueprint
 
-[![Prek][prek-badge]](https://prek.j178.dev/)
-[![Mypy][mypy-badge]](https://mypy-lang.org)
-[![Ruff][ruff-badge]](https://github.com/astral-sh/ruff)
-[![Pytest][pytest-badge]](https://docs.pytest.org/en/stable/)
-[![Bandit][bandit-badge]](https://github.com/PyCQA/bandit)
-[![Snyk][snyk-badge]](https://snyk.io)
+[![CI][ci-badge]](https://github.com/Pymetheus/python-project-blueprint/actions/workflows/ci.yml)
+[![Security][security-badge]](https://github.com/Pymetheus/python-project-blueprint/actions/workflows/security.yml)
+[![Codecov][codecov-badge]](https://codecov.io/github/Pymetheus/python-project-blueprint)
 [![Python Version][python-badge]](https://www.python.org/)
 [![License][license-badge]](LICENSE.md)
-
-[![PR Checks][pr-badge]](https://github.com/Pymetheus/python-project-blueprint/actions/workflows/pr-checks.yml)
-[![Security][security-badge]](https://github.com/Pymetheus/python-project-blueprint/actions/workflows/security.yml)
-[![CI][ci-badge]](https://github.com/Pymetheus/python-project-blueprint/actions/workflows/ci.yml)
-[![CD][cd-badge]](https://github.com/Pymetheus/python-project-blueprint/actions/workflows/cd.yml)
-[![Codecov][codecov-badge]](https://codecov.io/github/Pymetheus/python-project-blueprint)
-
-[![Bootstrap][bootstrap-badge]](https://github.com/Pymetheus/python-project-blueprint/actions/workflows/bootstrap.yml)
 [![Template][use-template-badge]](https://github.com/new?template_name=python-project-blueprint&template_owner=Pymetheus)
 
 </div>
 
-[prek-badge]: https://img.shields.io/badge/prek-enabled-4180b1
-[mypy-badge]: https://img.shields.io/badge/mypy-checked-4180b1
-[ruff-badge]: https://img.shields.io/badge/ruff-linted-4180b1
-[pytest-badge]: https://img.shields.io/badge/pytest-tested-4180b1
-[bandit-badge]: https://img.shields.io/badge/bandit-scanned-4180b1
-[snyk-badge]: https://img.shields.io/badge/snyk-scanned-4180b1
-[python-badge]: https://img.shields.io/badge/python-3.12%2B-blue?color=4180b1
-[license-badge]: https://img.shields.io/github/license/Pymetheus/python-project-blueprint?color=4180b1
-[pr-badge]: https://github.com/Pymetheus/python-project-blueprint/actions/workflows/pr-checks.yml/badge.svg
-[security-badge]: https://github.com/Pymetheus/python-project-blueprint/actions/workflows/security.yml/badge.svg
 [ci-badge]: https://github.com/Pymetheus/python-project-blueprint/actions/workflows/ci.yml/badge.svg
-[cd-badge]: https://github.com/Pymetheus/python-project-blueprint/actions/workflows/cd.yml/badge.svg
+[security-badge]: https://github.com/Pymetheus/python-project-blueprint/actions/workflows/security.yml/badge.svg
 [codecov-badge]: https://codecov.io/github/Pymetheus/python-project-blueprint/graph/badge.svg?token=Y4K5R5F457
-[bootstrap-badge]: https://github.com/Pymetheus/python-project-blueprint/actions/workflows/bootstrap.yml/badge.svg
+[python-badge]: https://img.shields.io/badge/python-3.14%2B-blue?color=4180b1
+[license-badge]: https://img.shields.io/github/license/Pymetheus/python-project-blueprint?color=4180b1
 [use-template-badge]: https://img.shields.io/badge/Use%20this%20template-006222
 
 
-A **production-ready Python project template** designed to reduce repetitive setup tasks and establish good development practices from the very first commit.
+A **production-oriented starting point for Python projects**, with the setup work already done.
 
-The **Python Project Blueprint** provides a clean, scalable foundation for Python applications and libraries,
-with configuration management, structured logging, testing, code quality tools, security scanning, containerization, and CI/CD already integrated,
-so you can spend less time setting up projects and more time building your product.
+The **Python Project Blueprint** gives new applications and packages a working foundation from the first commit:
+typed configuration, structured logging, tests with enforced coverage, strict linting and type checking, security scanning,
+a container build and GitHub automation, all configured and working together.
+A one-time bootstrap workflow personalizes the repository for you, so you can start on your actual product right away.
 
-
-> **Quick Start:** Follow the [Checklist](docs/CHECKLIST.md) to start your next Python project in seconds.
+**Tooling:** uv · Ruff · Mypy · pytest · Codecov · prek · gitleaks · actionlint · TruffleHog · Snyk · Dependabot · Docker
 
 ---
 
-## Why This Template?
+## What's Included
 
-The Python Project Blueprint provides a clear starting point for Python applications and libraries, making projects easier to maintain, review, and operate across environments and teams.
-By establishing structure, tooling, and automation upfront, it reduces repetitive setup work and helps avoid unnecessary rewrites as projects grow in scope and complexity.
-The template provides the essential foundations while leaving application-specific architecture and infrastructure decisions to the project owner.
-This gives developers the flexibility to shape their projects around their actual requirements without having to build the underlying development setup from scratch.
+- **Packaging and dependencies**
+  - `pyproject.toml` as the single place for metadata, dependency groups and tool configuration
+  - `src/` layout, setuptools build backend and a committed `uv.lock` for reproducible installs
+  - Built for uv, also installable with pip and Poetry
 
+- **Configuration**
+  - Typed, frozen settings with pydantic-settings
+  - Layered sources: environment variables over `.env.<env>` over `config.<env>.toml` over defaults
+  - `APP_ENV` selects the environment when the settings are loaded; a missing configuration file fails with a clear error
 
-## Key Features
+- **Structured logging**
+  - structlog integrated with standard logging, so library logs look the same as your own
+  - JSON output for machines, readable console output for development, colors only on a terminal
+  - Optional rotating file logs and automatic masking of sensitive fields, including nested values
 
-- **Modern Packaging**
-  - `pyproject.toml` as the centralized configuration for packaging, tooling, and metadata
-  - A `src/` layout separates the importable package from repository-level files
-  - Setuptools builds wheel and source distributions
+- **Quality and testing**
+  - Ruff for linting and formatting, Mypy in strict mode for source and tests
+  - pytest in strict mode with branch coverage and an 80% minimum
+  - Coverage reports and pull-request comments with Codecov
 
-- **Layered Configuration Management**
-  - `pydantic-settings` validates application settings
-  - `APP_ENV` selects the environment-specific TOML and dotenv files.
-  - Clear separation of structure (`TOML`) and secrets (`.env`)
+- **Security**
+  - Local hooks block insecure code patterns (Ruff `S` rules) and committed secrets (gitleaks)
+  - TruffleHog scans pull requests and the full history for verified secrets
+  - Snyk fails the security scan on high or critical dependency vulnerabilities and on medium or high code findings
+  - GitHub Actions pinned to commit SHAs; Dependabot keeps actions, hooks, Docker images and Python dependencies current
 
-- **Production-Grade Logging**
-  - Structured logging with `structlog`
-  - Colorized developer output
-  - JSON logs for production
-  - Automatic masking of sensitive top-level log fields based on predefined keywords
+- **Containers**
+  - Multi-stage `Dockerfile` following uv's recommended pattern, with locked dependencies and a non-root user
+  - Minimal Docker Compose service to extend with your own services
 
-- **Testing & Code Quality**
-  - Test execution with `pytest` and coverage measurement and enforcement with `pytest-cov`
-  - Cloud-based coverage reporting and visualization with `Codecov`
-  - Minimum 80% coverage threshold
-  - Fast linting and formatting via `ruff`
-  - Strict static type checking with `mypy`
+- **GitHub automation**
+  - Pull-request checks for titles, descriptions, lint, types, tests, merge conflicts and file sizes
+  - CI on Ubuntu and Windows with Python 3.14 and 3.15, plus distribution and Docker smoke tests
+  - Weekly and pull-request security scans
+  - CD workflow with prepared jobs for GitHub Container Registry, TestPyPI and GitHub Releases
 
-- **Security by Default**
-  - Local secret detection with `detect-secrets`
-  - Repository secret scanning with `TruffleHog` in GitHub Actions
-  - Dependency vulnerability scanning with `Snyk Open Source`
-  - Static application security testing with `Snyk Code`
-  - Static security analysis with `Bandit`
-
-- **Containerization**
-  - Multi-stage `Dockerfile` using `uv` for fast builds
-  - `APP_ENV` configurable at build time and runtime
-  - Minimal `docker-compose.yml` that can be extended with additional services
-  - Optional multi-platform publishing to `GitHub Container Registry`
-
-- **Automated CI/CD**
-  - Local code quality and security checks with `prek`
-  - Workflows with fast dependency resolution using `uv`
-  - Automated pull request checks
-  - CI verification, image building and packaging
-  - Release workflow includes prepared publishing jobs for `TestPyPI`, `GHCR` and `GitHub Releases`
-  - Dependency updates with `Dependabot`
-
-- **Governance Management**
-  - Issue & PR templates
-  - CODEOWNERS
-  - Automated label synchronization
+- **Governance**
+  - Issue and pull-request templates, `CODEOWNERS` and synchronized labels
+  - Contributing guide, security policy and code of conduct, personalized for your project
 
 
-## Project Structure Overview
-The blueprint provides a clean, scalable starting layout:
+## Requirements and Trade-offs
 
-```bash
+The blueprint makes deliberate choices. Check that they fit your project:
+
+- **Python 3.14 or newer.** The CI matrix also tests 3.15.
+- **GitHub-centric.** Automation is built on GitHub Actions and Dependabot.
+- **Codecov and Snyk are enabled by default.** Both need an account and repository secrets. Either can be removed; the [documentation](docs/DOCUMENTATION.md#9-adapting-the-template) lists the steps.
+- **Publishing is prepared, not active.** The CD jobs for container images, TestPyPI and releases are commented out until you configure them.
+- **A foundation, not a framework.** It provides the development setup and a small example entry point; application architecture, services and infrastructure are yours to design.
+
+
+## Project Structure
+
+```text
 python-project-blueprint/
-├── .config/             # Environment-specific TOML and dotenv templates
-├── .github/             # Workflows, issue templates, labels and repository automation
-├── data/                # Local raw and processed data directories
+├── .config/             # Environment-specific settings and a dotenv example
+├── .github/             # Workflows, bootstrap script, templates, labels, Dependabot
+├── data/                # Local raw and processed data (ignored by Git)
 ├── docker/              # Dockerfile and Docker Compose configuration
-├── docs/                # Setup, contribution, security and project documentation
+├── docs/                # Checklist, documentation, policies and project templates
 ├── notebooks/           # Exploratory notebooks
 ├── res/                 # Optional static resources
 ├── src/
@@ -127,91 +100,94 @@ python-project-blueprint/
 │       ├── core/        # Configuration and logging
 │       ├── __init__.py
 │       └── main.py
-├── tests/               # Pytest suite
+├── tests/               # pytest suite
 ├── .dockerignore
 ├── .gitignore
 ├── .pre-commit-config.yaml
 ├── codecov.yml
 ├── LICENSE.md
-└── pyproject.toml
+├── pyproject.toml
+└── uv.lock              # Locked dependency versions
 ```
 
-The `.log/` directory is created locally when tools or the application write logs, coverage reports or caches. It is ignored by Git.
 
-## Getting Started
+## Quick Start
 
-### 1. Create Your Repository
-Click **[Use this template](https://github.com/new?template_name=python-project-blueprint&template_owner=Pymetheus)** on GitHub and create a new repository.
+### How it works
 
-### 2. Follow the Setup [Checklist](docs/CHECKLIST.md)
+1. **[Use this template](https://github.com/new?template_name=python-project-blueprint&template_owner=Pymetheus)** to create your repository.
+2. **Add the Codecov and Snyk secrets** to the repository settings.
+3. **Run the Bootstrap Template workflow** from the Actions tab and enter your email.
+4. **Open and merge the bootstrap pull request** once its checks pass.
 
-The checklist guides you through:
-- creating the repository;
-- configuring required GitHub secrets and optional publishing settings;
-- running the bootstrap workflow;
-- installing and running the generated project.
+The bootstrap workflow takes care of the personalization:
 
-> **Note:** The [example project](https://github.com/Pymetheus/python-project-blueprint-example) shows a repository generated from this template.
+- derives the package and distribution names from your repository name and renames the package;
+- fills in the repository owner, your email, the repository name and description across the project;
+- replaces this README, the license, the documentation, the contributing guide, the security policy and the code of conduct with project versions;
+- resets the version to `0.1.0` and updates `uv.lock`;
+- removes the template-only files, including itself.
 
-### 3. Install & Run
+The [Checklist](docs/CHECKLIST.md) walks you through every step, including optional ones such as publishing and repository rules.
 
-Install the project and its development dependencies using your preferred supported package manager:
+> [!NOTE]
+> The [example project](https://github.com/Pymetheus/python-project-blueprint-example) shows a repository generated from this template.
+
+### Install and run
+
+Clone your repository and install the project with its development dependencies:
+
 ```bash
-# with pip
-pip install -e . --group dev
-
-# with uv
+# with uv (reference)
 uv sync
 
-# with poetry
+# with pip >= 25.1, inside a virtual environment
+pip install -e . --group dev
+
+# with Poetry >= 2.3
 poetry install
 ```
 
-> **Note:** *uv is the recommended package manager. Recent versions of pip and Poetry can also be used with the project's standard packaging metadata and dependency groups.*
+> [!NOTE]
+> uv is the reference package manager: CI and Docker use it.
 
-Set up local git hooks for formatting, linting, and security checks:
+Activate the local Git hooks:
+
 ```bash
-prek install
+uv run prek install
 ```
-
-> **Note:** *Git must be installed, and you must be inside the cloned Git repository.*
 
 Run the application:
+
 ```bash
-python -m package_name.main
+uv run python -m package_name.main
 ```
 
-At this point, your project is ready for development. You can start building features, adapting the configuration and writing tests.
-
-> **Note:** *By default, the project runs in development mode (`APP_ENV=dev`).*
+> [!NOTE]
+> Locally and in Docker, the project runs with `APP_ENV=dev` and `.config/config.dev.toml` by default. The [documentation](docs/DOCUMENTATION.md#adding-a-production-environment) shows how to add a production environment.
 
 
 ## Documentation
 
-This repository includes detailed documentation to support both new users and advanced contributors:
+### [Checklist](docs/CHECKLIST.md)
 
-### **[Checklist](docs/CHECKLIST.md)**
+Step-by-step onboarding: creating the repository, adding the secrets, running the bootstrap and the optional extras. This is the recommended starting point.
 
-A step-by-step guide for creating a repository, configuring GitHub and running the bootstrap workflow. This is the recommended starting point.
+### [Documentation](docs/DOCUMENTATION.md)
 
-### **[Instructions](docs/INSTRUCTIONS.md)**
-
-A technical overview of the template's architecture, configuration, logging, tooling, automation and container setup.
-Use this when you want to understand *why* things are built the way they are.
-
-
-## Who This Is For
-The blueprint is intended for developers who want a consistent Python project foundation without having to configure packaging, testing, quality tools and basic automation from scratch.
-
-It is a starting point, not a prescribed application architecture. Add the modules, services, integrations and infrastructure that your project actually needs.
+How the template is built and why: configuration, logging, quality tools, security, automation, containers, packaging and how to adapt each part.
 
 
 ## Contributing
+
 Contributions are welcome.
 
 - For questions and general ideas, use [GitHub Discussions](https://github.com/Pymetheus/python-project-blueprint/discussions).
-- For bugs or concrete changes, open an [Issue](https://github.com/Pymetheus/python-project-blueprint/issues) or [Pull Request](https://github.com/Pymetheus/python-project-blueprint/pulls).
+- For bugs or concrete changes, open an [issue](https://github.com/Pymetheus/python-project-blueprint/issues) or [pull request](https://github.com/Pymetheus/python-project-blueprint/pulls).
 - See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for contribution guidance.
 
+
 ## License
-Licensed under the terms defined in [LICENSE.md](LICENSE.md).
+
+The template itself is licensed under the MIT License, see [LICENSE.md](LICENSE.md).
+Projects generated with the bootstrap workflow receive their own MIT license for the repository owner (`docs/PROJECT_LICENSE.md`), which you can change.

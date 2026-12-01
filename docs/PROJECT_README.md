@@ -20,7 +20,8 @@ Describe the purpose of this project, the problem it solves and its main capabil
 
 ## Requirements
 
-- Python 3.12 or newer.
+- Python 3.14 or newer.
+- [uv](https://docs.astral.sh/uv/) (recommended), pip 25.1 or newer, or Poetry 2.3 or newer.
 
 Add any application-specific requirements here.
 
@@ -37,37 +38,43 @@ cd [[REPO_NAME]]
 
 Create a virtual environment and install the project with its development dependencies.
 
-Using `uv`:
+Using uv (reference; CI and Docker use it):
 
 ```bash
 uv sync
 ```
 
-Using `pip`:
+After changing dependencies, run `uv lock` and commit `uv.lock`: CI and Docker install with `uv sync --locked`.
+
+Using pip:
 
 ```bash
 python -m venv .venv
 # Activate the environment using the command appropriate for your shell.
-python -m pip install -e . --group dev
+python -m pip install -e . --group dev   # pip 25.1 or newer
 ```
+
+Using Poetry 2.3 or newer: `poetry install`. pip and Poetry do not read `uv.lock`.
 
 ### Configuration
 
 The application reads environment-specific settings from `.config/` by default:
 
-- `config.dev.toml` contains non-secret development settings.
-- `.env.dev` can contain local secrets and environment-variable overrides.
+- `config.dev.toml` contains non-secret development settings (console logging). It is used locally and by the Docker image by default.
+- `config.<env>.toml` files for further environments, such as `config.prod.toml`, can be added next to it; they are committed and included in the Docker image.
+- `.env.<env>` (optional) can contain local secrets and environment-variable overrides.
 
 Copy `.config/.env.example` to `.config/.env.dev` and update its values if your application needs them. Do not commit real credentials.
 
-Set `APP_ENV` to select another environment.
+Set `APP_ENV` (default `dev`) to select another environment and `APP_CONFIG_DIR` to use another directory. Both are read when the settings are loaded. If `config.<env>.toml` does not exist, the application stops with a `ConfigurationError` naming the expected path.
+Environment variables override the files, for example `DATABASE__HOST=db.local` or `LOGGING__LEVEL=DEBUG`.
 
 ### Usage
 
 Run the application as a Python module:
 
 ```bash
-python -m package_name.main
+uv run python -m package_name.main
 ```
 
 The package also exposes the installed console command:
@@ -89,7 +96,7 @@ Outline planned features, improvements or releases. Use checkboxes to track prog
 
 Contributions are welcome. Please open an issue to discuss substantial changes or submit a pull request.
 
-For details, see [the contributing guide](docs/CONTRIBUTING.md).
+For details, see [the contributing guide](docs/CONTRIBUTING.md). Project documentation lives in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
 
 ## License
 

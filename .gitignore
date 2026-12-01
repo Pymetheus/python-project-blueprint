@@ -12,6 +12,12 @@ Thumbs.db
 *.sublime-workspace
 .scratch/
 
+# AI Coding Assistants
+.claude/
+.codex/
+.gemini/
+.aider*
+
 # Environments & Dependency Managers
 .env
 .env.*
@@ -63,13 +69,10 @@ site/
 
 # Ignore everything in config except for the shared templates
 .config/*
-!.config/*.example
-!.config/*.example.*
-!.config/config.dev.toml
+!.config/config.*.toml
 
 # Data Handling
-# Ignore all data files but keep the directory structure via .gitkeep
-data/raw/*
-data/processed/*
-!data/raw/.gitkeep
-!data/processed/.gitkeep
+# Ignore every file in data/ but keep the directory structure via .gitkeep
+data/**
+!data/**/
+!data/**/.gitkeep
