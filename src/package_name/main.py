@@ -1,38 +1,31 @@
-"""
-Entry point for the project.
-
-This is a placeholder implementation that initializes logging, configuration and
-prints a basic startup message. Replace or extend `main()` with the
-actual application logic as the project evolves.
-"""
-
-from pathlib import Path
+"""Entry point of the application."""
 
 import structlog
 
-from package_name.core.config import Settings
-from package_name.core.logger import setup_logging
+from package_name.core.config import Settings, resolve_config_dir
+from package_name.core.logger import configure_logging, setup_logging
 
 logger: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
 
 def main() -> None:
-    """
-    Main entry point of the application.
+    """Main entry point of the application.
 
     Performs minimal setup:
-      - Initializes logging
-      - Loads configuration
-      - Logs a simple startup message
+      - Initializes minimal logging so errors while loading the configuration are logged
+      - Loads configuration for the active environment (APP_ENV)
+      - Reconfigures logging from the loaded settings
+      - Logs the loaded environment and a simple startup message
     """
 
-    # Initialize logging first so configuration loading is tracked
-    setup_logging(write_to_disk=False, log_dir=Path(".log"), pretty_print=True)
+    setup_logging()
 
-    # Load settings
     settings = Settings.load()
 
-    logger.info("Application started.", host=settings.database.host, db=settings.database.url)
+    configure_logging(settings.logging, environment=settings.app_env)
+
+    logger.info("Settings loaded.", config_dir=str(resolve_config_dir()))
+    logger.info("Application started.", app_name=settings.app_name, host=settings.database.host)
     logger.info("Reached end of application.")
 
 

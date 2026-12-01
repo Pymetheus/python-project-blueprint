@@ -1,7 +1,7 @@
 ## Description
-A clear and concise description of what this PR does.
+<!-- A clear and concise description of what this pull request does. -->
 
-PS: Use the PR title prefix: feat:, fix:, docs:, style:, refactor:, perf:, test:, build:, ci:, chore:.
+<!-- Start the pull-request title with a prefix: `feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `perf:`, `test:`, `build:`, `ci:` or `chore:`. -->
 
 ## Type of Change
 - [ ] Bug fix (non-breaking change that fixes an issue)
@@ -21,13 +21,13 @@ Closes #(issue number)
 - Change 3
 
 ## Testing
-Describe how you tested your changes:
+<!-- Describe how you tested your changes. -->
 - [ ] Unit tests pass
 - [ ] Integration tests pass
 - [ ] Manual testing performed
 
 ## Screenshots (if applicable)
-Add screenshots to help explain your changes.
+<!-- Add screenshots to help explain your changes. -->
 
 ## Checklist
 - [ ] My code follows the project's style guidelines
@@ -39,4 +39,4 @@ Add screenshots to help explain your changes.
 - [ ] New and existing unit tests pass locally with my changes
 
 ## Additional Context
-Add any other context about the PR here.
+<!-- Add any other context about the pull request here. -->

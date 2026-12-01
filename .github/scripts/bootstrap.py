@@ -1,7 +1,9 @@
-"""Bootstrap the Python Project Blueprint into a standalone project."""
+"""
+Bootstrap the Python Project Blueprint into a standalone project.
 
-import argparse
-import ast
+Runs once from the bootstrap workflow and deletes itself together with the other bootstrap-only files.
+"""
+
 import json
 import keyword
 import os
@@ -11,18 +13,24 @@ import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 
-BOOTSTRAP_WORKFLOW = Path(".github/workflows/bootstrap.yml")
-BOOTSTRAP_CONFIG = Path(".github/bootstrap-config.yml")
-BOOTSTRAP_SCRIPT = Path(".github/scripts/bootstrap.py")
 BOOTSTRAP_ONLY_PATHS = (
-    BOOTSTRAP_WORKFLOW,
-    BOOTSTRAP_CONFIG,
-    BOOTSTRAP_SCRIPT,
+    Path(".github/workflows/bootstrap.yml"),
+    Path(".github/scripts/bootstrap.py"),
     Path("docs/CHECKLIST.md"),
-    Path("docs/INSTRUCTIONS.md"),
 )
 
-IGNORED_DIRECTORIES = (".git",)
+WORKFLOW_DIRECTORY = Path(".github/workflows")
+
+PROJECT_FILE_TEMPLATES = (
+    (Path("docs/PROJECT_README.md"), Path("README.md")),
+    (Path("docs/PROJECT_LICENSE.md"), Path("LICENSE.md")),
+    (Path("docs/PROJECT_DOCUMENTATION.md"), Path("docs/DOCUMENTATION.md")),
+    (Path("docs/PROJECT_CODE_OF_CONDUCT.md"), Path("docs/CODE_OF_CONDUCT.md")),
+    (Path("docs/PROJECT_CONTRIBUTING.md"), Path("docs/CONTRIBUTING.md")),
+    (Path("docs/PROJECT_SECURITY.md"), Path("docs/SECURITY.md")),
+)
+
+INITIAL_PROJECT_VERSION = "0.1.0"
 
 PLACEHOLDER = re.compile(r"\[\[[A-Z_]+]]|DISTRIBUTION-NAME|package_name|blueprint-docker|AUTHOR@EXAMPLE\.COM")
 
@@ -35,89 +43,78 @@ def log(message):
     print(f"[bootstrap] {message}", flush=True)
 
 
-def repository_root(explicit_root=None):
-    if explicit_root:
-        root = Path(explicit_root).expanduser().resolve()
-    elif Path(__file__).resolve().parent.name == "scripts":
-        root = Path(__file__).resolve().parents[2]
-    else:
-        root = Path.cwd().resolve()
-
-    if not (root / "pyproject.toml").is_file():
-        raise BootstrapError(f"Repository root does not contain pyproject.toml: {root}")
-    return root
-
-
 def get_env(variable):
+    """Return a required environment variable set by the bootstrap workflow, stripped of whitespace."""
+
     value = os.environ.get(variable, "").strip()
     if not value:
         raise BootstrapError(f"{variable} is required.")
     return value
 
 
-def load_metadata():
-    slug = get_env("GITHUB_REPOSITORY")
-    if slug.count("/") != 1:
-        raise BootstrapError("GITHUB_REPOSITORY must use the form 'owner/repository'.")
+def package_metadata():
+    """Read the repository, description and email from the workflow and derive the package names."""
 
-    owner, repository = slug.split("/", 1)
-    if not owner or not repository:
-        raise BootstrapError("GITHUB_REPOSITORY must use the form 'owner/repository'.")
-
-    description = get_env("BOOTSTRAP_DESCRIPTION")
-
-    email = get_env("BOOTSTRAP_EMAIL")
-    if not re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", email):
-        raise BootstrapError(f"Invalid author email address: {email!r}.")
-
-    year = str(datetime.now(UTC).year)
+    owner, repository = get_env("GITHUB_REPOSITORY").split("/", 1)
 
     package = re.sub(r"[^A-Za-z0-9]+", "_", repository).strip("_").lower()
-
     if not package.isidentifier() or keyword.iskeyword(package):
         raise BootstrapError(f"Repository name {repository!r} produces an invalid Python package name {package!r}.")
-
-    distribution = re.sub(r"[^A-Za-z0-9]+", "-", repository).strip("-").lower()
 
     return {
         "owner": owner,
         "repository": repository,
-        "description": description,
-        "email": email,
-        "year": year,
+        "description": get_env("BOOTSTRAP_DESCRIPTION"),
+        "email": validate_email(get_env("BOOTSTRAP_EMAIL")),
+        "year": str(datetime.now(UTC).year),
         "package": package,
-        "distribution": distribution,
+        "distribution": re.sub(r"[^A-Za-z0-9]+", "-", repository).strip("-").lower(),
     }
 
 
+def validate_email(email):
+    """Return the email if it has the form name@domain.tld."""
+
+    if not re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", email):
+        raise BootstrapError(f"Invalid author email address: {email!r}.")
+    return email
+
+
+def escape_description(description, path):
+    """Collapse whitespace and escape quotes and backslashes for TOML; other files get plain text."""
+
+    text = " ".join(description.split())
+    if path.suffix == ".toml":
+        return json.dumps(text, ensure_ascii=False)[1:-1]
+    return text
+
+
 def iter_text_files(root):
+    """Yield the UTF-8 text files to rewrite, skipping .git, workflows and bootstrap-only files."""
+
     for path in root.rglob("*"):
         relative = path.relative_to(root)
 
-        if not path.is_file() or path.is_symlink():
+        if not path.is_file() or path.is_symlink() or ".git" in relative.parts:
             continue
-        if relative in BOOTSTRAP_ONLY_PATHS:
-            continue
-        if any(part in IGNORED_DIRECTORIES for part in relative.parts):
+        if relative in BOOTSTRAP_ONLY_PATHS or relative.is_relative_to(WORKFLOW_DIRECTORY):
             continue
 
         try:
-            content = path.read_text(encoding="utf-8")
+            path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        except OSError as exc:
-            raise BootstrapError(f"Could not read {relative}: {exc}") from exc
-
-        if "\0" not in content:
-            yield path
+        yield path
 
 
 def replace_text(path, metadata):
+    """Replace all placeholders in one file and return whether it changed."""
+
     original = path.read_text(encoding="utf-8")
 
     replacements = {
         "[[REPO_NAME]]": metadata["repository"],
-        "[[DESCRIPTION]]": json.dumps(metadata["description"], ensure_ascii=False)[1:-1],
+        "[[DESCRIPTION]]": escape_description(metadata["description"], path),
         "[[PACKAGE_NAME]]": metadata["package"],
         "[[USERNAME]]": metadata["owner"],
         "[[EMAIL]]": metadata["email"],
@@ -137,111 +134,53 @@ def replace_text(path, metadata):
     return False
 
 
-def validate_project(root, final=False):
+def check_no_placeholders(root):
+    """Fail if pyproject.toml is invalid or any placeholder is left in the project."""
+
     try:
-        with (root / "pyproject.toml").open("rb") as file:
-            config = tomllib.load(file)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+        tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
         raise BootstrapError(f"Invalid pyproject.toml: {exc}") from exc
 
-    project = config.get("project", {})
-    if not isinstance(project, dict):
-        raise BootstrapError("pyproject.toml must contain a valid [project] table.")
-
-    scripts = project.get("scripts", {})
-    project_name = project.get("name")
-    if not isinstance(scripts, dict) or not isinstance(project_name, str):
-        raise BootstrapError("pyproject.toml must define project.name and project.scripts.")
-
-    project_script = scripts.get(project_name)
-    if not isinstance(project_script, str) or ":" not in project_script:
-        raise BootstrapError(f"Missing console script for {project_name!r}.")
-
-    module, function = project_script.split(":", 1)
-    package_name = module.split(".", 1)[0]
-    main_file = root / "src" / package_name / "main.py"
-
-    if module != f"{package_name}.main" or not function:
-        raise BootstrapError(f"Invalid console script target: {project_script!r}.")
-
-    if not main_file.is_file() or not (root / "tests").is_dir() or not (root / "README.md").is_file():
-        raise BootstrapError("Generated project is missing main.py, tests/, or README.md.")
-
-    try:
-        tree = ast.parse(main_file.read_text(encoding="utf-8"), filename=str(main_file))
-    except (OSError, SyntaxError, UnicodeDecodeError) as exc:
-        raise BootstrapError(f"Invalid entry-point file {main_file}: {exc}") from exc
-
-    if not any(
-        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == function for node in tree.body
-    ):
-        raise BootstrapError(f"Console script function {project_script!r} does not exist.")
-
     for path in iter_text_files(root):
-        relative = path.relative_to(root)
-
-        if path.suffix == ".py" and path != main_file:
-            try:
-                ast.parse(path.read_text(encoding="utf-8"), filename=str(relative))
-            except (OSError, SyntaxError, UnicodeDecodeError) as exc:
-                raise BootstrapError(f"Invalid Python file {relative}: {exc}") from exc
-
-        content = path.read_text(encoding="utf-8")
-        if PLACEHOLDER.search(content):
-            raise BootstrapError(f"Unresolved template placeholder in {relative}.")
-
-    if final:
-        remaining = [str(path) for path in BOOTSTRAP_ONLY_PATHS if (root / path).exists()]
-        if remaining:
-            raise BootstrapError(f"Bootstrap-only files remain: {', '.join(remaining)}.")
+        if PLACEHOLDER.search(path.read_text(encoding="utf-8")):
+            raise BootstrapError(f"Unresolved template placeholder in {path.relative_to(root)}.")
 
 
-def prepare(root):
-    required_files = (
-        Path("pyproject.toml"),
-        Path("docs/PROJECT_README.md"),
-        BOOTSTRAP_SCRIPT,
-        BOOTSTRAP_WORKFLOW,
-        BOOTSTRAP_CONFIG,
+def reset_project_version(root):
+    """Start the generated project at INITIAL_PROJECT_VERSION instead of the template's release version."""
+
+    pyproject = root / "pyproject.toml"
+    original = pyproject.read_text(encoding="utf-8")
+    updated, count = re.subn(
+        r'^version = "[^"]*"$', f'version = "{INITIAL_PROJECT_VERSION}"', original, count=1, flags=re.MULTILINE
     )
+    if count != 1:
+        raise BootstrapError("Could not find the [project] version in pyproject.toml.")
 
-    missing = [str(path) for path in required_files if not (root / path).is_file()]
+    pyproject.write_text(updated, encoding="utf-8", newline="")
+    log(f"Set the project version to {INITIAL_PROJECT_VERSION}.")
 
-    if not (root / "src/package_name").is_dir():
-        missing.append("src/package_name")
 
-    if missing:
-        raise BootstrapError("Not an unbootstrapped blueprint; missing or invalid: " + ", ".join(missing))
+def bootstrap(root):
+    """Turn the template into the project, then delete the bootstrap-only files."""
 
-    metadata = load_metadata()
-    source = root / "src/package_name"
-    target = root / "src" / metadata["package"]
-    readme_template = root / "docs/PROJECT_README.md"
-    readme = root / "README.md"
-
-    if target != source and target.exists():
-        raise BootstrapError(f"Target package directory already exists: {target.relative_to(root)}.")
-
+    metadata = package_metadata()
     log(f"Preparing {metadata['owner']}/{metadata['repository']}.")
 
     changed = sum(replace_text(path, metadata) for path in iter_text_files(root))
+    log(f"Updated {changed} text files.")
 
-    if target != source:
-        source.rename(target)
+    if metadata["package"] != "package_name":
+        (root / "src/package_name").rename(root / "src" / metadata["package"])
 
-    readme.unlink(missing_ok=True)
-    readme_template.rename(readme)
+    for template, destination in PROJECT_FILE_TEMPLATES:
+        (root / destination).unlink(missing_ok=True)
+        (root / template).rename(root / destination)
+        log(f"Replaced {destination} with {template}.")
 
-    validate_project(root)
-
-    log(f"Prepared project successfully; updated {changed} text files.")
-    log("Run finalize to remove bootstrap-only files.")
-
-
-def finalize(root):
-    validate_project(root)
-    if not (root / BOOTSTRAP_WORKFLOW).is_file() or not (root / BOOTSTRAP_SCRIPT).is_file():
-        raise BootstrapError("Expected bootstrap workflow and script before cleanup.")
+    reset_project_version(root)
+    check_no_placeholders(root)
 
     log("Removing bootstrap-only files.")
     for relative in BOOTSTRAP_ONLY_PATHS:
@@ -250,18 +189,12 @@ def finalize(root):
     scripts = root / ".github/scripts"
     if scripts.is_dir() and not any(scripts.iterdir()):
         scripts.rmdir()
-    validate_project(root, final=True)
-    log("Final repository passed structural validation.")
+    log("Bootstrap complete.")
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("prepare", "finalize"))
-    parser.add_argument("--root", help="Repository root; defaults to the root containing this script.")
-    args = parser.parse_args()
     try:
-        root = repository_root(args.root)
-        (prepare if args.command == "prepare" else finalize)(root)
+        bootstrap(Path(__file__).resolve().parents[2])
     except (BootstrapError, OSError) as exc:
         print(f"::error::{exc}", file=sys.stderr)
         return 1

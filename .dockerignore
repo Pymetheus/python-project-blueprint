@@ -1,57 +1,57 @@
 # Global / Operating Systems
-.DS_Store
-Thumbs.db
-*.swp
-*.bak
-*~
+**/.DS_Store
+**/Thumbs.db
+**/*.swp
+**/*.bak
+**/*~
 
 # IDEs & Text Editors
-.vscode/
-.idea/
-*.sublime-project
-*.sublime-workspace
-.scratch/
+**/.vscode/
+**/.idea/
+**/*.sublime-project
+**/*.sublime-workspace
+**/.scratch/
+
+# AI Coding Assistants
+.claude/
+.codex/
+.gemini/
+.aider*
 
 # Environments & Dependency Managers
-.env
-.env.*
-.venv/
-venv/
+**/.env
+**/.env.*
 **/.venv/
 **/venv/
 develop-eggs/
 dist/
 build/
 eggs/
-.eggs/
-*.egg-info/
-*.egg
+**/.eggs/
+**/*.egg-info/
+**/*.egg
 __pypackages__/
-node_modules/
+**/node_modules/
 
 # Python Artifacts & Tool Caches
-__pycache__/
-**/__pycache__
-*.py[cod]
-*$py.class
-.pytest_cache/
-**/.pytest_cache
-.mypy_cache/
-**/.mypy_cache
-.ruff_cache/
-**/.ruff_cache
-.ipynb_checkpoints/
-.hypothesis/
-.dmypy.json
-dmypy.json
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.ipynb_checkpoints/
+**/.hypothesis/
+**/.dmypy.json
+**/dmypy.json
 
 # Test & Coverage Reports
-.coverage
-.coverage.*
-htmlcov/
-coverage.xml
-*.cover
-nosetests.xml
+**/.coverage
+**/.coverage.*
+**/htmlcov/
+**/coverage.xml
+**/*.cover
+**/nosetests.xml
 
 # Project Specific Directories (python-project-blueprint)
 # We exclude everything not strictly required to run the application

@@ -8,5 +8,10 @@ services:
       dockerfile: docker/Dockerfile
     container_name: blueprint-docker-container
     environment:
-      APP_ENV: DEV
+      APP_ENV: dev
     working_dir: /app
+    volumes:
+      - app-data:/app/data
+
+volumes:
+  app-data:
