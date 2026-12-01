@@ -17,20 +17,21 @@ on:
       - ready_for_review
 
 permissions:
-  pull-requests: write
   contents: read
-  issues: write
 
 env:
-  PYTHON_VERSION: "3.12"
+  PYTHON_VERSION: "3.14"
 
 jobs:
-  pr-title-check:
-    name: Validate PR Title
+  pr-details-check:
+    name: Validate PR Title & Description
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Check PR title format
-        uses: amannn/action-semantic-pull-request@v6
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -47,12 +48,9 @@ jobs:
             chore
           requireScope: false
 
-  pr-description-check:
-    name: Validate PR Description
-    runs-on: ubuntu-latest
-    steps:
       - name: Check PR has description
-        uses: actions/github-script@v9
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const pr = context.payload.pull_request;
@@ -65,30 +63,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - name: Install uv and cache dependencies
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install uv and cache dependencies
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          cache-dependency-glob: |
-            pyproject.toml
-            uv.lock
-
       - name: Install project dependencies
-        run: |
-          uv lock
-          uv sync
+        run: uv sync --locked
 
       - name: Run ruff linter
         run: uv run ruff check src/ tests/
 
-      - name: Run ruff formatter check
+      - name: Run ruff formatter
         run: uv run ruff format --check src/ tests/
 
   mypy:
@@ -96,62 +86,44 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - name: Install uv and cache dependencies
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install uv and cache dependencies
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          cache-dependency-glob: |
-            pyproject.toml
-            uv.lock
-
       - name: Install project dependencies
-        run: |
-          uv lock
-          uv sync
+        run: uv sync --locked
 
       - name: Run mypy
-        run: uv run mypy src/
+        run: uv run mypy
 
   test:
     name: Run Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - name: Install uv and cache dependencies
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install uv and cache dependencies
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          cache-dependency-glob: |
-            pyproject.toml
-            uv.lock
-
       - name: Install project dependencies
-        run: |
-          uv lock
-          uv sync
+        run: uv sync --locked
 
       - name: Run tests with coverage
-        run: |
-          mkdir -p .log/coverage
-          uv run pytest
+        run: uv run pytest
 
       - name: Upload coverage report as artifact
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report-${{ env.PYTHON_VERSION }}-${{ github.run_id }}
           path: |
@@ -159,20 +131,18 @@ jobs:
             .log/coverage/coverage.xml
 
       - name: Upload coverage reports to Codecov
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          override_pr: ${{ github.event.pull_request.number }}
-          slug: ${{ github.repository }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  conflict-check:
-    name: Check for Merge Conflicts
+  files-check:
+    name: Check Conflicts & File Sizes
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check for merge conflict markers
         run: |
@@ -181,14 +151,8 @@ jobs:
             exit 1
           fi
 
-  size-check:
-    name: Check File Sizes
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
       - name: Check for large files
+        if: ${{ !cancelled() }}
         run: |
           large_files=$(find . -type f -size +10M -not -path "./.git/*")
           if [ -n "$large_files" ]; then
@@ -200,7 +164,7 @@ jobs:
   pr-checks-summary:
     name: PR Checks Summary
     runs-on: ubuntu-latest
-    needs: [pr-title-check, pr-description-check, lint, mypy, test, conflict-check, size-check]
+    needs: [pr-details-check, lint, mypy, test, files-check]
     if: always()
     steps:
       - name: Check all jobs passed
@@ -217,9 +181,13 @@ jobs:
     runs-on: ubuntu-latest
     needs: pr-checks-summary
     continue-on-error: true
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     steps:
       - name: Apply labels based on PR title
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const prTitle = context.payload.pull_request.title;

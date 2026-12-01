@@ -22,17 +22,17 @@ What you expected to happen.
 What actually happened.
 
 ## Error Messages
-```
+```text
 Paste any error messages or logs here
 ```
 
 ## Environment
 - OS: [e.g. Windows 10, macOS 13.0, Ubuntu 22.04]
-- Python Version: [e.g. 3.11.5]
+- Python Version: [e.g. 3.14.0]
 - Project Version: [e.g. 0.1.0]
 
 ## Additional Context
-Add any other context about the problem here (screenshots, links, etc.)
+Add any other context about the problem here (screenshots, links, etc.).
 
 ## Possible Solution (Optional)
 If you have ideas on how to fix this, share them here.
