@@ -69,6 +69,7 @@ site/
 
 # Ignore everything in config except for the shared templates
 .config/*
+!.config/.env.example
 !.config/config.*.toml
 
 # Data Handling

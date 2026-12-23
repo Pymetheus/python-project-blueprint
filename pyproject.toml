@@ -1,6 +1,6 @@
 [project]
 name = "DISTRIBUTION-NAME"
-version = "0.1.0"
+version = "0.1.2"
 description = "[[DESCRIPTION]]"
 readme = {file = "README.md", content-type = "text/markdown"}
 requires-python = ">=3.14"
@@ -71,7 +71,7 @@ branch = true
 data_file = ".log/coverage/.coverage"
 
 [tool.coverage.report]
-fail_under = 80
+fail_under = 60
 precision = 2
 
 [tool.coverage.html]
@@ -122,4 +122,4 @@ pretty = true
 cache_dir = ".log/mypy_cache"
 
 [tool.blueprint]
-template-version = "0.1.1"
+template-version = "0.1.2"

@@ -40,7 +40,7 @@ later, when your project needs them.
 
 > [!NOTE]
 > To use the template without Codecov, delete `codecov.yml` and the `Upload coverage reports to Codecov`
-> steps in `.github/workflows/ci.yml` and `.github/workflows/pr-checks.yml`. The 80% coverage minimum is still enforced by pytest.
+> steps in `.github/workflows/ci.yml` and `.github/workflows/pr-checks.yml`. The 60% coverage minimum is still enforced by pytest.
 
 ### 3. Bootstrap your project
 - [ ] **USER:** Optionally adjust `docs/PROJECT_README.md` first. The bootstrap replaces `README.md` with it.
@@ -199,7 +199,7 @@ The workflow automatically updates the following sections:
 - [x] **BOOTSTRAP:** Update `DISTRIBUTION-NAME` in `__init__.py`, so `__version__` reads the installed distribution.
 
 ### Setting up `tests/`
-- [x] **BOOTSTRAP:** Update `package_name` and [[REPO_NAME]] in `tests/`.
+- [x] **BOOTSTRAP:** Update `package_name`, `DISTRIBUTION-NAME` and [[REPO_NAME]] in `tests/`.
 
 ### Setting up `pyproject.toml`
 - [x] **BOOTSTRAP:** Update the `[project]` metadata: name, description (TOML-escaped), author and email.

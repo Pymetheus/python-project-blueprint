@@ -66,7 +66,7 @@ The application reads environment-specific settings from `.config/` by default:
 
 Copy `.config/.env.example` to `.config/.env.dev` and update its values if your application needs them. Do not commit real credentials.
 
-Set `APP_ENV` (default `dev`) to select another environment and `APP_CONFIG_DIR` to use another directory. Both are read when the settings are loaded. If `config.<env>.toml` does not exist, the application stops with a `ConfigurationError` naming the expected path.
+Set `APP_ENV` (default `dev`) to select another environment and `APP_CONFIG_DIR` to use another directory. Both are read when the settings are loaded. If `config.<env>.toml` does not exist, the application stops with exit code 1 and a log line that names the expected path.
 Environment variables override the files, for example `DATABASE__HOST=db.local` or `LOGGING__LEVEL=DEBUG`.
 
 ### Usage
