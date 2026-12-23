@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 import structlog
-from structlog.typing import EventDict
 
 from package_name.core.config import LoggingSettings
 from package_name.core.logger import (
@@ -257,24 +256,27 @@ def test_console_renderer_receives_the_unformatted_exception() -> None:
     assert "ZeroDivisionError" in output
 
 
-def test_disabled_levels_skip_the_processor_chain(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    calls: list[str] = []
+class CountingText:
+    def __init__(self) -> None:
+        self.conversions = 0
 
-    def record_call(_: object, __: str, event_dict: EventDict) -> EventDict:
-        calls.append(str(event_dict["event"]))
-        return event_dict
+    def __str__(self) -> str:
+        self.conversions += 1
+        return "text"
 
-    monkeypatch.setattr("package_name.core.logger.mask_sensitive_data", record_call)
+
+def test_disabled_level_is_not_printed_and_does_not_format_its_arguments(capsys: pytest.CaptureFixture[str]) -> None:
+    argument = CountingText()
     setup_logging(level=logging.WARNING)
     logger = structlog.get_logger("level-test")
 
-    logger.debug("hidden")
+    logger.debug("hidden %s", argument)
     logger.warning("shown")
 
-    assert calls == ["shown"]
-    assert "hidden" not in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert argument.conversions == 0
+    assert "shown" in output
+    assert "hidden" not in output
 
 
 class FakeStdout:

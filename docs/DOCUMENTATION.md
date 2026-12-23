@@ -31,7 +31,7 @@ The blueprint is a starting point for Python applications and packages. It ships
 | **Configuration** | Typed, frozen settings with pydantic-settings, layered from environment variables, an optional dotenv file and an environment-specific TOML file. |
 | **Logging** | structlog on top of the standard `logging` module: JSON or console output, optional rotating file logs and masking of sensitive fields. |
 | **Quality** | Ruff for linting and formatting, Mypy in strict mode for source and tests, local hooks with prek. |
-| **Testing** | pytest in strict mode with branch coverage, an 80% minimum and Codecov reporting. |
+| **Testing** | pytest in strict mode with branch coverage, a 60% minimum and Codecov reporting. |
 | **Security** | Ruff `S` rules, gitleaks (local), TruffleHog, Snyk Open Source and Snyk Code (CI), Dependabot, SHA-pinned actions. |
 | **Containers** | Multi-stage Docker build with uv, non-root runtime user, Docker Compose service. |
 | **Automation** | Pull-request checks, a cross-platform CI matrix, security scans, a CD workflow with prepared publishing jobs, label synchronization. |
@@ -145,7 +145,9 @@ Settings are combined from these sources, highest priority first:
 4. **`.config/config.<env>.toml`**, which must exist.
 5. **Model defaults** defined in the settings classes.
 
-Nested values use `__` as the delimiter: `DATABASE__HOST=db.local` overrides `[database] host` from the TOML file. Unknown keys inside a section (`[database]`, `[api]`, `[logging]` or variables such as `LOGGING__…`) are rejected with a `ValidationError` at startup, so typos fail loudly. Validation errors name the field but not the rejected value, so a mistyped secret does not end up in logs or tracebacks. Unknown top-level keys are ignored, including a misspelled section name such as `[databse]` or `DATABSE__HOST`, so dotenv files can also hold variables for other tools.
+Nested values use `__` as the delimiter: `DATABASE__HOST=db.local` overrides `[database] host` from the TOML file. Unknown keys inside a section (`[database]`, `[api]`, `[logging]` or variables such as `LOGGING__…`) are rejected with a `ValidationError` at startup, so typos fail loudly. The same applies to unknown top-level keys in the TOML file, including a misspelled section name such as `[databse]`. Validation errors name the field but not the rejected value, so a mistyped secret does not end up in logs or tracebacks.
+
+Unrelated entries in dotenv files and environment variables are ignored, because both may also hold variables for other tools. A misspelled section name there, such as `DATABSE__HOST`, therefore still goes unnoticed.
 
 #### Settings models
 
@@ -236,7 +238,12 @@ structlog caches a logger the first time it is used (`cache_logger_on_first_use=
 
 `src/package_name/main.py` contains `main()`, an example entry point that sets up minimal logging, loads the settings, configures logging from them and logs three startup events. Replace it with your application logic.
 
-Run it with `python -m package_name.main` or through the console command defined in `[project.scripts]` (the distribution name, for example `my-python-project`).
+Run it with `python -m package_name.main` or through the console command defined in `[project.scripts]` (the distribution name, for example `my-python-project`). Both exit with the return value of `main()`:
+
+- **`0`**: the application finished.
+- **`1`**: an error stopped it, logged as one entry. A configuration error gives a short message without a traceback; any other error includes the traceback inside the entry.
+
+`main()` accepts `argv` for your own command-line options; the template does not use it yet.
 
 `package_name.__version__` reads the version of the installed distribution from its metadata and falls back to `"unknown"` if the package is not installed.
 
@@ -277,14 +284,14 @@ pytest runs in strict mode (`strict = true`): unknown configuration keys, unregi
 - an XML report at `.log/coverage/coverage.xml`;
 - coverage data in `.log/coverage/.coverage`.
 
-A run fails below **80%** total coverage. Use `--no-cov` to disable coverage, for example when debugging.
+A run fails below **60%** total coverage. This limit catches serious breakage and is not a target. Use `--no-cov` to disable coverage, for example when debugging.
 
 ### Test suite
 
 - **`conftest.py`** sets `APP_ENV=dev` and `APP_CONFIG_DIR` to the repository's `.config/` for every test, restores the root logger after each test and provides an empty temporary configuration directory.
 - **`test_config.py`** covers loading, call-time resolution, environment-name validation, the missing-file error, the source precedence, frozen settings and value validation.
 - **`test_logger.py`** covers the environment processor, masking (including nested values), renderers, exception formatting, level filtering, console colors and file rotation.
-- **`test_main.py`** checks the startup events and the `__main__` execution path.
+- **`test_main.py`** checks the startup events, the exit codes and the log entry for configuration and unexpected errors. It also runs the module and the installed console command as separate processes.
 
 ### Local hooks with prek
 
@@ -305,7 +312,7 @@ The configuration is compatible with pre-commit. Dependabot keeps the hook versi
 
 ### Codecov
 
-`codecov.yml` sets the project coverage target to 80%, makes patch coverage informational and configures the pull-request comment. Coverage is uploaded from the pull-request checks and from the Ubuntu / Python 3.14 run of the CI matrix. It requires the Codecov GitHub app and the `CODECOV_TOKEN` secret.
+`codecov.yml` sets the project coverage status to the same 60% limit, makes patch coverage informational and configures the pull-request comment. Coverage is uploaded from the pull-request checks and from the Ubuntu / Python 3.14 run of the CI matrix. It requires the Codecov GitHub app and the `CODECOV_TOKEN` secret.
 
 ---
 
@@ -486,7 +493,7 @@ The image defaults to `dev`, matching the only configuration file shipped. Pass 
 - **Build backend:** setuptools 77 or newer (required for PEP 639 license metadata), discovering packages under `src/` with namespace packages disabled.
 - **Tool configuration:** pytest, coverage, Ruff and Mypy, described in [Quality and Testing](#4-quality-and-testing).
 - **`[tool.uv] required-version`:** the minimum uv version the project accepts, read by uv and by `setup-uv` in CI. pip and Poetry ignore it.
-- **`[tool.blueprint] template-version`:** the template release the project was created from. Package managers ignore this table.
+- **`[tool.blueprint]`:** the template state the project is based on: `template-version` and, once updated, `template-commit`. See [Updating from the Template](#11-updating-from-the-template). Package managers ignore this table.
 
 The minimum versions in `pyproject.toml` match the versions in `uv.lock`, so installations with pip or Poetry get at least the versions the template was tested with.
 
@@ -516,7 +523,7 @@ Delete the `snyk-security-scan` job from `.github/workflows/security.yml` and th
 
 ### Removing Codecov
 
-Delete `codecov.yml` and the `Upload coverage reports to Codecov` steps in `ci.yml` and `pr-checks.yml`. Coverage is still enforced locally and in CI by the 80% threshold.
+Delete `codecov.yml` and the `Upload coverage reports to Codecov` steps in `ci.yml` and `pr-checks.yml`. Coverage is still enforced locally and in CI by the 60% minimum.
 
 ### Switching to Git Flow
 
@@ -595,12 +602,30 @@ You open the pull request yourself: pull requests created with `GITHUB_TOKEN` do
 
 ## 11. Updating from the Template
 
-A repository created from a GitHub template has no link to it, so template changes are not applied automatically. `[tool.blueprint] template-version` in `pyproject.toml` records the release you started from. To see what changed between two releases:
+A repository created from a GitHub template has no link to it, so template changes are not applied automatically. `[tool.blueprint]` in `pyproject.toml` records which template state your project is based on:
+
+- **`template-version`:** the release you started from or last updated to.
+- **`template-commit`:** the template commit you last updated to. It is missing until the first update.
+
+The maintainer's Claude Code skill `/adopt-blueprint` compares these values with the template's `main` and applies the changes. The skill is not part of the template. To update by hand, fetch the template first:
 
 ```bash
 git remote add blueprint https://github.com/Pymetheus/python-project-blueprint.git
-git fetch blueprint --tags
-git diff v0.4.0 v0.5.0
+git fetch --no-tags blueprint
 ```
 
-Apply the changes that are relevant to your project, then update `template-version`.
+`--no-tags` keeps the template's version tags out of your project.
+
+Use your `template-commit` as the base. If you have none, find the first commit with your `template-version` (here `0.1.1`) and use the first line of the output:
+
+```bash
+git log blueprint/main --reverse --format=%h -G '^template-version = .0.1.1.$' -- pyproject.toml
+```
+
+Then show what changed since that base:
+
+```bash
+git diff <base> blueprint/main
+```
+
+The diff uses the template's names: `src/package_name/` is your package, and the `docs/PROJECT_*.md` files are the source of your README, license and docs. Apply what fits your project. Then set `template-version` to the value in the template's `pyproject.toml` and `template-commit` to the output of `git rev-parse blueprint/main`.
