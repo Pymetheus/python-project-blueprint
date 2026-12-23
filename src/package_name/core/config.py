@@ -6,8 +6,7 @@ import re
 from pathlib import Path
 from typing import ClassVar, Self
 
-import structlog
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from pydantic_settings import (
     BaseSettings,
     DotEnvSettingsSource,
@@ -15,8 +14,6 @@ from pydantic_settings import (
     SettingsConfigDict,
     TomlConfigSettingsSource,
 )
-
-logger = structlog.get_logger(__name__)
 
 DEFAULT_ENV = "dev"
 DEFAULT_CONFIG_DIR = Path(".config")
@@ -128,9 +125,10 @@ class Settings(BaseSettings):
     _dotenv_file: ClassVar[Path | None] = None
 
     model_config = SettingsConfigDict(
+        dotenv_filtering="only_existing",
         env_file_encoding="utf-8",
         env_nested_delimiter="__",
-        extra="ignore",
+        extra="forbid",
         frozen=True,
         hide_input_in_errors=True,
     )
@@ -197,7 +195,7 @@ class Settings(BaseSettings):
 
         Raises:
             ConfigurationError: If the environment name is invalid or the TOML file does not exist.
-            ValidationError: If configuration values are invalid.
+            ValidationError: If configuration values are invalid or the TOML file contains unknown keys.
         """
 
         environment = resolve_environment(env)
@@ -215,8 +213,5 @@ class Settings(BaseSettings):
         cls._toml_file, cls._dotenv_file = toml_file, env_file
         try:
             return cls(app_env=environment)
-        except ValidationError:
-            logger.exception("Invalid application configuration", path=str(toml_file))
-            raise
         finally:
             cls._toml_file, cls._dotenv_file = None, None

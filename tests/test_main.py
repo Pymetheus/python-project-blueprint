@@ -1,47 +1,111 @@
-import runpy
+import json
+import subprocess
 import sys
+from pathlib import Path
 
 import pytest
-import structlog
-from structlog.testing import capture_logs
 
-import package_name.main as main_module
+from package_name.main import main
 
 
-def disable_logging_setup(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_valid_configuration_logs_startup_events_and_returns_zero(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("LOGGING__JSON_OUTPUT", "true")
 
-    def noop(*args: object, **kwargs: object) -> None:
-        return None
+    exit_code = main([])
 
-    monkeypatch.setattr("package_name.core.logger.setup_logging", noop)
-    monkeypatch.setattr("package_name.core.logger.configure_logging", noop)
-    monkeypatch.setattr(main_module, "setup_logging", noop)
-    monkeypatch.setattr(main_module, "configure_logging", noop)
-
-
-def test_main_emits_startup_event(monkeypatch: pytest.MonkeyPatch) -> None:
-    disable_logging_setup(monkeypatch)
-    monkeypatch.setattr(main_module, "logger", structlog.get_logger("package_name.main"))
-
-    with capture_logs() as logs:
-        main_module.main()
-
-    loaded = [entry for entry in logs if entry["event"] == "Settings loaded."]
-    assert len(loaded) == 1
-    assert loaded[0]["config_dir"].endswith(".config")
-
-    startup = [entry for entry in logs if entry["event"] == "Application started."]
-    assert len(startup) == 1
-    assert startup[0]["app_name"] == "[[REPO_NAME]]"
-    assert startup[0]["host"] == "db.develop.com"
+    loaded, started, ended = map(json.loads, capsys.readouterr().out.splitlines())
+    assert exit_code == 0
+    assert loaded["event"] == "Settings loaded."
+    assert loaded["config_dir"].endswith(".config")
+    assert started["event"] == "Application started."
+    assert started["app_name"] == "[[REPO_NAME]]"
+    assert started["host"] == "db.develop.com"
+    assert ended["event"] == "Reached end of application."
 
 
-def test_main_runs_as_script(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "command",
+    [
+        [sys.executable, "-m", "package_name.main"],
+        [str(Path(sys.executable).with_name("DISTRIBUTION-NAME"))],
+    ],
+    ids=["module", "console-script"],
+)
+def test_mistyped_section_exits_with_one_log_line(
+    command: list[str], monkeypatch: pytest.MonkeyPatch, config_dir: Path
+) -> None:
+    (config_dir / "config.dev.toml").write_text('[databse]\nhost = "db.local"\n', encoding="utf-8")
+    monkeypatch.setenv("APP_CONFIG_DIR", str(config_dir))
 
-    disable_logging_setup(monkeypatch)
-    monkeypatch.delitem(sys.modules, "package_name.main", raising=False)
+    result = subprocess.run(command, capture_output=True, encoding="utf-8", check=False)  # noqa: S603
 
-    with capture_logs() as logs:
-        runpy.run_module("package_name.main", run_name="__main__")
+    assert result.returncode == 1
+    assert result.stderr == ""
+    (line,) = result.stdout.splitlines()
+    entry = json.loads(line)
+    assert entry["event"] == "Invalid configuration."
+    assert "databse" in entry["error"]
+    assert "exception" not in entry
 
-    assert any(entry["event"] == "Reached end of application." for entry in logs)
+
+def test_missing_config_file_returns_one_and_names_the_path(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], config_dir: Path
+) -> None:
+    monkeypatch.setenv("APP_CONFIG_DIR", str(config_dir))
+
+    exit_code = main([])
+
+    (line,) = capsys.readouterr().out.splitlines()
+    entry = json.loads(line)
+    assert exit_code == 1
+    assert entry["event"] == "Invalid configuration."
+    assert str(config_dir.resolve() / "config.dev.toml") in entry["error"]
+
+
+def test_rejected_secret_returns_one_and_is_not_logged(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("LOGGING__PASSWORD", "hunter2")
+
+    exit_code = main([])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "logging.password" in captured.out
+    assert "hunter2" not in captured.out + captured.err
+
+
+def test_unexpected_error_while_loading_settings_returns_one_with_one_entry(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("USERPROFILE", raising=False)
+    monkeypatch.delenv("HOMEPATH", raising=False)
+    monkeypatch.setenv("APP_CONFIG_DIR", "~no-such-user/config")
+
+    exit_code = main([])
+
+    (line,) = capsys.readouterr().out.splitlines()
+    entry = json.loads(line)
+    assert exit_code == 1
+    assert entry["event"] == "Unexpected error."
+    assert "RuntimeError" in entry["exception"]
+
+
+def test_unexpected_error_returns_one_with_the_traceback_in_one_entry(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    log_dir = tmp_path / "not-a-directory"
+    log_dir.touch()
+    monkeypatch.setenv("LOGGING__WRITE_TO_DISK", "true")
+    monkeypatch.setenv("LOGGING__DIR", str(log_dir))
+
+    exit_code = main([])
+
+    (line,) = capsys.readouterr().out.splitlines()
+    entry = json.loads(line)
+    assert exit_code == 1
+    assert entry["event"] == "Unexpected error."
+    assert "Traceback (most recent call last)" in entry["exception"]
+    assert "FileExistsError" in entry["exception"]

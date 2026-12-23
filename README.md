@@ -49,7 +49,7 @@ A one-time bootstrap workflow personalizes the repository for you, so you can st
 
 - **Quality and testing**
   - Ruff for linting and formatting, Mypy in strict mode for source and tests
-  - pytest in strict mode with branch coverage and an 80% minimum
+  - pytest in strict mode with branch coverage and a 60% minimum
   - Coverage reports and pull-request comments with Codecov
 
 - **Security**
